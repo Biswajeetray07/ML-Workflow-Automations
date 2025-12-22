@@ -1,3 +1,8 @@
+logs
+artifacts
+data
+project.str
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

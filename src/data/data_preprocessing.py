@@ -1,12 +1,19 @@
 import os
 import logging
 import joblib
+import numpy as np
 import pandas as pd
+
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.impute import SimpleImputer
+from sklearn.base import BaseEstimator, TransformerMixin
 
+
+# =========================
+# Logging setup
+# =========================
 log_dir = 'logs'
 os.makedirs(log_dir, exist_ok=True)
 
@@ -23,20 +30,67 @@ file_handler.setFormatter(formatter)
 logger.addHandler(console_handler)
 logger.addHandler(file_handler)
 
+
+# =========================
+# Feature Engineering
+# =========================
+class FeatureEngineer(BaseEstimator, TransformerMixin):
+    """
+    Custom feature engineering for Bank Churn dataset.
+    """
+
+    def fit(self, X, y=None):
+        self.balance_median_ = np.median(X["balance"])
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+
+        X["balance_to_salary_ratio"] = (
+            X["balance"] / (X["estimated_salary"] + 1)
+        )
+
+        X["products_per_tenure"] = (
+            X["products_number"] / (X["tenure"] + 1)
+        )
+
+        X["is_high_value_customer"] = (
+            X["balance"] > self.balance_median_
+        ).astype(int)
+
+        X["inactive_but_rich"] = (
+            (X["active_member"] == 0) &
+            (X["balance"] > self.balance_median_)
+        ).astype(int)
+
+        return X
+
+
+# =========================
+# Preprocessing Pipeline
+# =========================
 def preprocess_df():
     """
-    Builds preprocessing pipeline (NO fitting here).
+    Builds preprocessing + feature engineering pipeline.
+    NO fitting happens here.
     """
     try:
-        logger.debug("Building preprocessing pipeline")
+        logger.debug("Building preprocessing + feature engineering pipeline")
 
         numerical_features = [
             "credit_score", "age", "tenure",
-            "balance", "products_number", "estimated_salary"
+            "balance", "products_number", "estimated_salary",
+            "balance_to_salary_ratio",
+            "products_per_tenure"
         ]
 
         categorical_features = ["country", "gender"]
-        binary_features = ["credit_card", "active_member"]
+
+        binary_features = [
+            "credit_card", "active_member",
+            "is_high_value_customer",
+            "inactive_but_rich"
+        ]
 
         num_pipeline = Pipeline([
             ("imputer", SimpleImputer(strategy="median")),
@@ -51,38 +105,39 @@ def preprocess_df():
             ))
         ])
 
-        preprocessor = ColumnTransformer([
-            ("num", num_pipeline, numerical_features),
-            ("cat", cat_pipeline, categorical_features),
-            ("bin", "passthrough", binary_features)
+        preprocessor = Pipeline(steps=[
+            ("feature_engineering", FeatureEngineer()),
+            ("column_transformer", ColumnTransformer([
+                ("num", num_pipeline, numerical_features),
+                ("cat", cat_pipeline, categorical_features),
+                ("bin", "passthrough", binary_features)
+            ]))
         ])
 
         return preprocessor
 
     except Exception as e:
-        logger.error("Failed to build preprocessing pipeline: %s", e)
+        logger.error("Failed to build pipeline: %s", e)
         raise
 
 
-
+# =========================
+# Main execution
+# =========================
 def main():
     try:
-        # Load data
         train_data = pd.read_csv('./data/raw/train.csv')
         test_data = pd.read_csv('./data/raw/test.csv')
         logger.debug("Data loaded successfully")
 
-        # Separate target
         y_train = train_data['churn']
         X_train = train_data.drop(columns=['churn', 'customer_id'])
 
         y_test = test_data['churn']
         X_test = test_data.drop(columns=['churn', 'customer_id'])
 
-        # Build preprocessor
         preprocessor = preprocess_df()
 
-        # Fit on train, transform both
         X_train_processed = preprocessor.fit_transform(X_train)
         X_test_processed = preprocessor.transform(X_test)
 
@@ -93,17 +148,16 @@ def main():
 
         logger.debug("Preprocessor saved successfully")
 
-        # Convert to DataFrame
-        feature_names = preprocessor.get_feature_names_out()
+        feature_names = preprocessor.named_steps[
+            "column_transformer"
+        ].get_feature_names_out()
 
         train_processed_df = pd.DataFrame(X_train_processed, columns=feature_names)
         test_processed_df = pd.DataFrame(X_test_processed, columns=feature_names)
 
-        # Add target back
         train_processed_df["churn"] = y_train.values
         test_processed_df["churn"] = y_test.values
 
-        # Save processed data
         data_path = os.path.join('./data', 'preprocessed')
         os.makedirs(data_path, exist_ok=True)
 
