@@ -11,9 +11,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.base import BaseEstimator, TransformerMixin
 
 
-# =========================
-# Logging setup
-# =========================
+
 log_dir = 'logs'
 os.makedirs(log_dir, exist_ok=True)
 
@@ -31,9 +29,7 @@ logger.addHandler(console_handler)
 logger.addHandler(file_handler)
 
 
-# =========================
-# Feature Engineering
-# =========================
+
 class FeatureEngineer(BaseEstimator, TransformerMixin):
     """
     Custom feature engineering for Bank Churn dataset.
@@ -66,9 +62,6 @@ class FeatureEngineer(BaseEstimator, TransformerMixin):
         return X
 
 
-# =========================
-# Preprocessing Pipeline
-# =========================
 def preprocess_df():
     """
     Builds preprocessing + feature engineering pipeline.
@@ -121,9 +114,7 @@ def preprocess_df():
         raise
 
 
-# =========================
-# Main execution
-# =========================
+
 def main():
     try:
         train_data = pd.read_csv('./data/raw/train.csv')
@@ -141,7 +132,6 @@ def main():
         X_train_processed = preprocessor.fit_transform(X_train)
         X_test_processed = preprocessor.transform(X_test)
 
-        # Save preprocessor
         artifacts_path = "artifacts"
         os.makedirs(artifacts_path, exist_ok=True)
         joblib.dump(preprocessor, os.path.join(artifacts_path, "preprocessor.pkl"))

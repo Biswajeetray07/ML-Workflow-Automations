@@ -1,0 +1,98 @@
+schema: '2.0'
+stages:
+  data_ingestion:
+    cmd: python src/data/data_ingestion.py
+    deps:
+    - path: src/data/data_ingestion.py
+      hash: md5
+      md5: f3b2552ca6cedf2867e1a030026ed529
+      size: 2918
+    outs:
+    - path: data/raw/test.csv
+      hash: md5
+      md5: 0800123fe7f868d9c18d061c5919aad6
+      size: 114110
+    - path: data/raw/train.csv
+      hash: md5
+      md5: 1c46f93ab3b81d8315a4f5d030cbb2cf
+      size: 455233
+  data_preprocessing:
+    cmd: python src/features/data_preprocessing.py
+    deps:
+    - path: data/raw/test.csv
+      hash: md5
+      md5: 0800123fe7f868d9c18d061c5919aad6
+      size: 114110
+    - path: data/raw/train.csv
+      hash: md5
+      md5: 1c46f93ab3b81d8315a4f5d030cbb2cf
+      size: 455233
+    - path: src/features/data_preprocessing.py
+      hash: md5
+      md5: 2ffae68801af2d999bda00a2aa13e30b
+      size: 5004
+    outs:
+    - path: data/preprocessed/test_processed.csv
+      hash: md5
+      md5: 994cd5a2420b536f76faa360eae34996
+      size: 380328
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+  rf_cv:
+    cmd: python src/models/rf_cv.py
+    deps:
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/rf_cv.py
+      hash: md5
+      md5: 21e42ba624de0d5072eec6431768afdd
+      size: 1404
+    outs:
+    - path: artifacts/rf_best_params.json
+      hash: md5
+      md5: 1ddacd6fb3c482ae17bfd088c2c9c772
+      size: 109
+  train_random_forest:
+    cmd: python src/models/randomforest.py
+    deps:
+    - path: artifacts/rf_best_params.json
+      hash: md5
+      md5: 1ddacd6fb3c482ae17bfd088c2c9c772
+      size: 109
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/randomforest.py
+      hash: md5
+      md5: 8b4a8b02bd9b4132d096a0c9270b73f0
+      size: 2026
+    outs:
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+  evaluate_model:
+    cmd: python src/models/evaluation.py
+    deps:
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+    - path: data/preprocessed/test_processed.csv
+      hash: md5
+      md5: 994cd5a2420b536f76faa360eae34996
+      size: 380328
+    - path: src/models/evaluation.py
+      hash: md5
+      md5: 9ad4d33a9874e975f40356b302153fe5
+      size: 3335
+    outs:
+    - path: reports/evaluation_metrics.json
+      hash: md5
+      md5: 5a4d84f7a99c4fefd1b8698a7f744b8b
+      size: 493
