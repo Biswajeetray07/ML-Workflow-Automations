@@ -19,7 +19,6 @@ stages:
       - data/preprocessed/test_processed.csv
       - artifacts/preprocessor.pkl
 
-  # ---------------- RANDOM FOREST ----------------
 
   rf_cv:
     cmd: python -m src.models.randomforest.rf_cv
@@ -38,7 +37,6 @@ stages:
     outs:
       - artifacts/random_forest_model.pkl
 
-  # ---------------- LIGHTGBM ----------------
 
   lgbm_cv:
     cmd: python -m src.models.lightgbm.lgbm_cv
@@ -57,7 +55,6 @@ stages:
     outs:
       - artifacts/lightgbm_model.pkl
 
-  # ---------------- XGBOOST ----------------
 
   xgb_cv:
     cmd: python -m src.models.xgboost.xgb_cv
@@ -76,7 +73,6 @@ stages:
     outs:
       - artifacts/xgboost_model.pkl
 
-  # ---------------- ENSEMBLE ----------------
 
   ensemble_cv:
     cmd: python -m src.models.ensemble.ensemble_cv
@@ -99,7 +95,30 @@ stages:
     outs:
       - artifacts/ensemble_model.pkl
 
-  # ---------------- CHAMPION SELECTION ----------------
+
+  stacking_cv:
+    cmd: python -m src.models.stacking.stacking_cv
+    deps:
+      - src/models/stacking/stacking_cv.py
+      - artifacts/random_forest_model.pkl
+      - artifacts/lightgbm_model.pkl
+      - artifacts/xgboost_model.pkl
+      - data/preprocessed/train_processed.csv
+    outs:
+      - artifacts/stacking_meta_model.pkl
+
+  stacking_training:
+    cmd: python -m src.models.stacking.stacking_model
+    deps:
+      - src/models/stacking/stacking_model.py
+      - artifacts/random_forest_model.pkl
+      - artifacts/lightgbm_model.pkl
+      - artifacts/xgboost_model.pkl
+      - artifacts/stacking_meta_model.pkl
+    outs:
+      - artifacts/stacking_model.pkl
+
+
 
   evaluation:
     cmd: python -m src.models.evaluation
@@ -109,6 +128,8 @@ stages:
       - artifacts/lightgbm_model.pkl
       - artifacts/xgboost_model.pkl
       - artifacts/ensemble_model.pkl
+      - artifacts/stacking_model.pkl 
       - data/preprocessed/test_processed.csv
     outs:
       - reports/evaluation_metrics.json
+

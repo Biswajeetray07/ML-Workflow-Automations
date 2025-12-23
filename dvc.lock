@@ -171,6 +171,10 @@ stages:
       hash: md5
       md5: ab148975af12cad4862e988ed1c28093
       size: 19204025
+    - path: artifacts/stacking_model.pkl
+      hash: md5
+      md5: 21a8e82d68e7396be5e70fb15374dd6c
+      size: 21293578
     - path: artifacts/xgboost_model.pkl
       hash: md5
       md5: e8ee21221241ba59451b6475e66e612f
@@ -181,8 +185,8 @@ stages:
       size: 380328
     - path: src/models/evaluation.py
       hash: md5
-      md5: e64f2afb509d4a21ed5fa264fe1c5eeb
-      size: 2263
+      md5: 4b51d16554ee5e52950c27b607338daa
+      size: 2392
     outs:
     - path: reports/evaluation_metrics.json
       hash: md5
@@ -276,3 +280,59 @@ stages:
       hash: md5
       md5: e8ee21221241ba59451b6475e66e612f
       size: 336109
+  stacking_cv:
+    cmd: python -m src.models.stacking.stacking_cv
+    deps:
+    - path: artifacts/lightgbm_model.pkl
+      hash: md5
+      md5: 5b61946cbf48b55176632fa45fce52e7
+      size: 1752676
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+    - path: artifacts/xgboost_model.pkl
+      hash: md5
+      md5: e8ee21221241ba59451b6475e66e612f
+      size: 336109
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/stacking/stacking_cv.py
+      hash: md5
+      md5: 359600db999dc7b9dc46cae41b42808d
+      size: 1631
+    outs:
+    - path: artifacts/stacking_meta_model.pkl
+      hash: md5
+      md5: 56c54b2138d8e7e9d729bcfd7e9fb2e5
+      size: 911
+  stacking_training:
+    cmd: python -m src.models.stacking.stacking_model
+    deps:
+    - path: artifacts/lightgbm_model.pkl
+      hash: md5
+      md5: 5b61946cbf48b55176632fa45fce52e7
+      size: 1752676
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+    - path: artifacts/stacking_meta_model.pkl
+      hash: md5
+      md5: 56c54b2138d8e7e9d729bcfd7e9fb2e5
+      size: 911
+    - path: artifacts/xgboost_model.pkl
+      hash: md5
+      md5: e8ee21221241ba59451b6475e66e612f
+      size: 336109
+    - path: src/models/stacking/stacking_model.py
+      hash: md5
+      md5: ad99e8c835802396c9bc66faabbed76d
+      size: 611
+    outs:
+    - path: artifacts/stacking_model.pkl
+      hash: md5
+      md5: 21a8e82d68e7396be5e70fb15374dd6c
+      size: 21293578

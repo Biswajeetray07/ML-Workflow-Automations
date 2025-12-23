@@ -65,7 +65,13 @@ def select_champion():
             "artifacts/ensemble_model.pkl",
             X_test,
             y_test
-        )
+        ),
+        "stacking": evaluate_model(
+            "artifacts/stacking_model.pkl",
+            X_test,
+            y_test
+)
+
     }
 
     # Champion selection rule → best F1
