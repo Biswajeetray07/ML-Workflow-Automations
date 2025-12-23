@@ -1,39 +1,19 @@
 import os
 import json
 import joblib
-import logging
 import numpy as np
 import pandas as pd
 
-from sklearn.metrics import (
-    roc_auc_score,
-    f1_score,
-    classification_report,
-    confusion_matrix
-)
-
-# ---------------- Logging ----------------
-log_dir = "logs"
-os.makedirs(log_dir, exist_ok=True)
-
-logger = logging.getLogger("model_evaluation")
-logger.setLevel(logging.DEBUG)
-
-handler = logging.FileHandler(os.path.join(log_dir, "model_evaluation.log"))
-formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
-handler.setFormatter(formatter)
-logger.addHandler(handler)
+from sklearn.metrics import roc_auc_score, f1_score
 
 
-# ---------------- Threshold Tuning ----------------
 def find_best_threshold(y_true, y_prob):
-    thresholds = np.arange(0.1, 0.9, 0.05)
-    best_threshold = 0.5
     best_f1 = 0
+    best_threshold = 0.5
 
-    for t in thresholds:
-        y_pred = (y_prob >= t).astype(int)
-        score = f1_score(y_true, y_pred)
+    for t in np.arange(0.1, 0.9, 0.05):
+        preds = (y_prob >= t).astype(int)
+        score = f1_score(y_true, preds)
 
         if score > best_f1:
             best_f1 = score
@@ -42,68 +22,66 @@ def find_best_threshold(y_true, y_prob):
     return best_threshold, best_f1
 
 
-# ---------------- Evaluation ----------------
-def evaluate_model(model_path, test_data_path):
-    try:
-        # Load model
-        model = joblib.load(model_path)
-        logger.debug("Model loaded successfully")
+def evaluate_model(model_path, X_test, y_test):
+    model = joblib.load(model_path)
 
-        # Load test data
-        test_df = pd.read_csv(test_data_path)
-        X_test = test_df.drop(columns=["churn"])
-        y_test = test_df["churn"]
+    # Probabilities
+    y_prob = model.predict_proba(X_test)[:, 1]
 
-        # Predictions
-        y_prob = model.predict_proba(X_test)[:, 1]
-        y_pred_default = model.predict(X_test)
+    # Metrics
+    roc_auc = roc_auc_score(y_test, y_prob)
+    best_threshold, best_f1 = find_best_threshold(y_test, y_prob)
 
-        # Metrics at default threshold (0.5)
-        roc_auc = roc_auc_score(y_test, y_prob)
-        f1_default = f1_score(y_test, y_pred_default)
-        cm_default = confusion_matrix(y_test, y_pred_default)
+    # Best-threshold probabilities (IMPORTANT)
+    best_probabilities = y_prob.tolist()
 
-        # Threshold tuning
-        best_threshold, best_f1 = find_best_threshold(y_test, y_prob)
-        y_pred_best = (y_prob >= best_threshold).astype(int)
-        cm_best = confusion_matrix(y_test, y_pred_best)
-
-        # Print reports
-        print("\n📊 Classification Report (Default Threshold = 0.5)")
-        print(classification_report(y_test, y_pred_default))
-
-        print(f"\n🎯 Best Threshold Found: {best_threshold}")
-        print("📊 Classification Report (Optimized Threshold)")
-        print(classification_report(y_test, y_pred_best))
-
-        # Save metrics
-        metrics = {
-            "roc_auc": roc_auc,
-            "f1_default_threshold": f1_default,
-            "best_threshold": best_threshold,
-            "best_f1_at_threshold": best_f1,
-            "confusion_matrix_default": cm_default.tolist(),
-            "confusion_matrix_best": cm_best.tolist()
-        }
-
-        reports_path = "reports"
-        os.makedirs(reports_path, exist_ok=True)
-
-        with open(os.path.join(reports_path, "evaluation_metrics.json"), "w") as f:
-            json.dump(metrics, f, indent=4)
-
-        logger.debug("Evaluation metrics saved successfully")
-
-        return metrics
-
-    except Exception as e:
-        logger.error("Evaluation failed: %s", e)
-        raise
+    return {
+        "roc_auc": roc_auc,
+        "best_f1": best_f1,
+        "best_threshold": best_threshold,
+        "best_probabilities": best_probabilities
+    }
 
 
-# ---------------- Run ----------------
+def select_champion():
+    # Load test data
+    test_df = pd.read_csv("data/preprocessed/test_processed.csv")
+    X_test = test_df.drop(columns=["churn"])
+    y_test = test_df["churn"]
+
+    # Evaluate all models
+    results = {
+        "random_forest": evaluate_model(
+            "artifacts/random_forest_model.pkl",
+            X_test,
+            y_test
+        ),
+        "lightgbm": evaluate_model(
+            "artifacts/lightgbm_model.pkl",
+            X_test,
+            y_test
+        ),
+        "ensemble": evaluate_model(
+            "artifacts/ensemble_model.pkl",
+            X_test,
+            y_test
+        )
+    }
+
+    # Champion selection rule → best F1
+    champion_name = max(results, key=lambda k: results[k]["best_f1"])
+
+    champion_metrics = results[champion_name]
+    champion_metrics["model_name"] = champion_name
+
+    # Save ONLY champion metrics
+    os.makedirs("reports", exist_ok=True)
+    with open("reports/evaluation_metrics.json", "w") as f:
+        json.dump(champion_metrics, f, indent=4)
+
+    print("\n🏆 CHAMPION MODEL SELECTED 🏆")
+    print(json.dumps(champion_metrics, indent=4))
+
+
 if __name__ == "__main__":
-    evaluate_model(
-        model_path="artifacts/random_forest_model.pkl",
-        test_data_path="data/preprocessed/test_processed.csv"
-    )
+    select_champion()

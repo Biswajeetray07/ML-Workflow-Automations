@@ -1,7 +1,7 @@
 stages:
 
   data_ingestion:
-    cmd: python src/data/data_ingestion.py
+    cmd: python -m src.data.data_ingestion
     deps:
       - src/data/data_ingestion.py
     outs:
@@ -9,7 +9,7 @@ stages:
       - data/raw/test.csv
 
   data_preprocessing:
-    cmd: python src/features/data_preprocessing.py
+    cmd: python -m src.features.data_preprocessing
     deps:
       - src/features/data_preprocessing.py
       - data/raw/train.csv
@@ -17,29 +17,98 @@ stages:
     outs:
       - data/preprocessed/train_processed.csv
       - data/preprocessed/test_processed.csv
+      - artifacts/preprocessor.pkl
+
+  # ---------------- RANDOM FOREST ----------------
 
   rf_cv:
-    cmd: python src/models/rf_cv.py
+    cmd: python -m src.models.randomforest.rf_cv
     deps:
-      - src/models/rf_cv.py
+      - src/models/randomforest/rf_cv.py
       - data/preprocessed/train_processed.csv
     outs:
       - artifacts/rf_best_params.json
 
-  train_random_forest:
-    cmd: python src/models/randomforest.py
+  rf_training:
+    cmd: python -m src.models.randomforest.randomforest
     deps:
-      - src/models/randomforest.py
+      - src/models/randomforest/randomforest.py
       - data/preprocessed/train_processed.csv
       - artifacts/rf_best_params.json
     outs:
       - artifacts/random_forest_model.pkl
 
-  evaluate_model:
-    cmd: python src/models/evaluation.py
+  # ---------------- LIGHTGBM ----------------
+
+  lgbm_cv:
+    cmd: python -m src.models.lightgbm.lgbm_cv
+    deps:
+      - src/models/lightgbm/lgbm_cv.py
+      - data/preprocessed/train_processed.csv
+    outs:
+      - artifacts/lgbm_best_params.json
+
+  lgbm_training:
+    cmd: python -m src.models.lightgbm.lightgbm_model
+    deps:
+      - src/models/lightgbm/lightgbm_model.py
+      - data/preprocessed/train_processed.csv
+      - artifacts/lgbm_best_params.json
+    outs:
+      - artifacts/lightgbm_model.pkl
+
+  # ---------------- XGBOOST ----------------
+
+  xgb_cv:
+    cmd: python -m src.models.xgboost.xgb_cv
+    deps:
+      - src/models/xgboost/xgb_cv.py
+      - data/preprocessed/train_processed.csv
+    outs:
+      - artifacts/xgb_best_params.json
+
+  xgb_training:
+    cmd: python -m src.models.xgboost.xgboost_model
+    deps:
+      - src/models/xgboost/xgboost_model.py
+      - data/preprocessed/train_processed.csv
+      - artifacts/xgb_best_params.json
+    outs:
+      - artifacts/xgboost_model.pkl
+
+  # ---------------- ENSEMBLE ----------------
+
+  ensemble_cv:
+    cmd: python -m src.models.ensemble.ensemble_cv
+    deps:
+      - src/models/ensemble/ensemble_cv.py
+      - artifacts/random_forest_model.pkl
+      - artifacts/lightgbm_model.pkl
+      - data/preprocessed/test_processed.csv
+    outs:
+      - artifacts/ensemble_best_params.json
+
+  ensemble_training:
+    cmd: python -m src.models.ensemble.ensemble
+    deps:
+      - src/models/ensemble/ensemble.py
+      - src/models/ensemble/ensemble_model.py
+      - artifacts/random_forest_model.pkl
+      - artifacts/lightgbm_model.pkl
+      - artifacts/ensemble_best_params.json
+    outs:
+      - artifacts/ensemble_model.pkl
+
+  # ---------------- CHAMPION SELECTION ----------------
+
+  evaluation:
+    cmd: python -m src.models.evaluation
     deps:
       - src/models/evaluation.py
       - artifacts/random_forest_model.pkl
+      - artifacts/lightgbm_model.pkl
+      - artifacts/xgboost_model.pkl
+      - artifacts/ensemble_model.pkl
       - data/preprocessed/test_processed.csv
     outs:
       - reports/evaluation_metrics.json

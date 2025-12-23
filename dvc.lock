@@ -1,7 +1,7 @@
 schema: '2.0'
 stages:
   data_ingestion:
-    cmd: python src/data/data_ingestion.py
+    cmd: python -m src.data.data_ingestion
     deps:
     - path: src/data/data_ingestion.py
       hash: md5
@@ -17,7 +17,7 @@ stages:
       md5: 1c46f93ab3b81d8315a4f5d030cbb2cf
       size: 455233
   data_preprocessing:
-    cmd: python src/features/data_preprocessing.py
+    cmd: python -m src.features.data_preprocessing
     deps:
     - path: data/raw/test.csv
       hash: md5
@@ -32,6 +32,10 @@ stages:
       md5: 2ffae68801af2d999bda00a2aa13e30b
       size: 5004
     outs:
+    - path: artifacts/preprocessor.pkl
+      hash: md5
+      md5: 393eb624e4637b8331b7e3a7854b9de2
+      size: 6081
     - path: data/preprocessed/test_processed.csv
       hash: md5
       md5: 994cd5a2420b536f76faa360eae34996
@@ -41,16 +45,16 @@ stages:
       md5: f21de959992f4c4208cb87c15047c97b
       size: 1520941
   rf_cv:
-    cmd: python src/models/rf_cv.py
+    cmd: python -m src.models.randomforest.rf_cv
     deps:
     - path: data/preprocessed/train_processed.csv
       hash: md5
       md5: f21de959992f4c4208cb87c15047c97b
       size: 1520941
-    - path: src/models/rf_cv.py
+    - path: src/models/randomforest/rf_cv.py
       hash: md5
-      md5: 21e42ba624de0d5072eec6431768afdd
-      size: 1404
+      md5: 717a79e929976fd3938209c5cee8ddf7
+      size: 1356
     outs:
     - path: artifacts/rf_best_params.json
       hash: md5
@@ -96,3 +100,179 @@ stages:
       hash: md5
       md5: 5a4d84f7a99c4fefd1b8698a7f744b8b
       size: 493
+  rf_training:
+    cmd: python -m src.models.randomforest.randomforest
+    deps:
+    - path: artifacts/rf_best_params.json
+      hash: md5
+      md5: 1ddacd6fb3c482ae17bfd088c2c9c772
+      size: 109
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/randomforest/randomforest.py
+      hash: md5
+      md5: bc63f3fd5a39cdbe3de633354d703071
+      size: 1877
+    outs:
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+  lgbm_cv:
+    cmd: python -m src.models.lightgbm.lgbm_cv
+    deps:
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/lightgbm/lgbm_cv.py
+      hash: md5
+      md5: 0cda4dd963ed9d3a1d81b51278e42fe0
+      size: 1472
+    outs:
+    - path: artifacts/lgbm_best_params.json
+      hash: md5
+      md5: 04b57499e95c74dc14ff3f00c2980a0b
+      size: 155
+  lgbm_training:
+    cmd: python -m src.models.lightgbm.lightgbm_model
+    deps:
+    - path: artifacts/lgbm_best_params.json
+      hash: md5
+      md5: 04b57499e95c74dc14ff3f00c2980a0b
+      size: 155
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/lightgbm/lightgbm_model.py
+      hash: md5
+      md5: 0a18af06d9b3066944c12269a06a8c3f
+      size: 1806
+    outs:
+    - path: artifacts/lightgbm_model.pkl
+      hash: md5
+      md5: 5b61946cbf48b55176632fa45fce52e7
+      size: 1752676
+  evaluation:
+    cmd: python -m src.models.evaluation
+    deps:
+    - path: artifacts/ensemble_model.pkl
+      hash: md5
+      md5: 994d6fe5d604a998d4cdc0ad3ee2d3a7
+      size: 20956769
+    - path: artifacts/lightgbm_model.pkl
+      hash: md5
+      md5: 5b61946cbf48b55176632fa45fce52e7
+      size: 1752676
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+    - path: artifacts/xgboost_model.pkl
+      hash: md5
+      md5: e8ee21221241ba59451b6475e66e612f
+      size: 336109
+    - path: data/preprocessed/test_processed.csv
+      hash: md5
+      md5: 994cd5a2420b536f76faa360eae34996
+      size: 380328
+    - path: src/models/evaluation.py
+      hash: md5
+      md5: e64f2afb509d4a21ed5fa264fe1c5eeb
+      size: 2263
+    outs:
+    - path: reports/evaluation_metrics.json
+      hash: md5
+      md5: 74c423c854a87d5124ccb038f2b9d569
+      size: 59102
+  ensemble_cv:
+    cmd: python -m src.models.ensemble.ensemble_cv
+    deps:
+    - path: artifacts/lightgbm_model.pkl
+      hash: md5
+      md5: 5b61946cbf48b55176632fa45fce52e7
+      size: 1752676
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+    - path: data/preprocessed/test_processed.csv
+      hash: md5
+      md5: 994cd5a2420b536f76faa360eae34996
+      size: 380328
+    - path: src/models/ensemble/ensemble_cv.py
+      hash: md5
+      md5: e7d3e5d973dfd58606b16961da3ac530
+      size: 1301
+    outs:
+    - path: artifacts/ensemble_best_params.json
+      hash: md5
+      md5: dae6899720022e59eb795e0d2182a610
+      size: 37
+  ensemble_training:
+    cmd: python -m src.models.ensemble.ensemble
+    deps:
+    - path: artifacts/ensemble_best_params.json
+      hash: md5
+      md5: dae6899720022e59eb795e0d2182a610
+      size: 37
+    - path: artifacts/lightgbm_model.pkl
+      hash: md5
+      md5: 5b61946cbf48b55176632fa45fce52e7
+      size: 1752676
+    - path: artifacts/random_forest_model.pkl
+      hash: md5
+      md5: ab148975af12cad4862e988ed1c28093
+      size: 19204025
+    - path: src/models/ensemble/ensemble.py
+      hash: md5
+      md5: e2e824c92ba2ad0e5ae5445939e53e14
+      size: 591
+    - path: src/models/ensemble/ensemble_model.py
+      hash: md5
+      md5: c9a8aad2d0a261d0c34e6226c18297c7
+      size: 584
+    outs:
+    - path: artifacts/ensemble_model.pkl
+      hash: md5
+      md5: 994d6fe5d604a998d4cdc0ad3ee2d3a7
+      size: 20956769
+  xgb_cv:
+    cmd: python -m src.models.xgboost.xgb_cv
+    deps:
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/xgboost/xgb_cv.py
+      hash: md5
+      md5: 1182c76f30ebfa10558be531d8c2a602
+      size: 1427
+    outs:
+    - path: artifacts/xgb_best_params.json
+      hash: md5
+      md5: 80b520415749e410afaef639da62d7db
+      size: 177
+  xgb_training:
+    cmd: python -m src.models.xgboost.xgboost_model
+    deps:
+    - path: artifacts/xgb_best_params.json
+      hash: md5
+      md5: 80b520415749e410afaef639da62d7db
+      size: 177
+    - path: data/preprocessed/train_processed.csv
+      hash: md5
+      md5: f21de959992f4c4208cb87c15047c97b
+      size: 1520941
+    - path: src/models/xgboost/xgboost_model.py
+      hash: md5
+      md5: f2e9a57f0e2b474983ee9991a279e6c7
+      size: 976
+    outs:
+    - path: artifacts/xgboost_model.pkl
+      hash: md5
+      md5: e8ee21221241ba59451b6475e66e612f
+      size: 336109

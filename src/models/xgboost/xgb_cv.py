@@ -1,29 +1,33 @@
 import os
 import json
 import pandas as pd
-import numpy as np
 
-from sklearn.ensemble import RandomForestClassifier
+from xgboost import XGBClassifier
 from sklearn.model_selection import RandomizedSearchCV, StratifiedKFold
 
-# Load data
+# Load training data
 train_df = pd.read_csv("data/preprocessed/train_processed.csv")
 X = train_df.drop(columns=["churn"])
 y = train_df["churn"]
 
-# Base model
-rf = RandomForestClassifier(
-    class_weight="balanced",
+# Base XGBoost model
+xgb = XGBClassifier(
+    objective="binary:logistic",
+    eval_metric="logloss",
+    use_label_encoder=False,
     random_state=42,
     n_jobs=-1
 )
 
-# Parameter space
+# Hyperparameter space
 param_dist = {
     "n_estimators": [200, 300, 400, 500],
-    "max_depth": [8, 10, 12, 15, None],
-    "min_samples_split": [2, 5, 10],
-    "min_samples_leaf": [1, 3, 5]
+    "max_depth": [3, 4, 5, 6],
+    "learning_rate": [0.01, 0.05, 0.1],
+    "subsample": [0.7, 0.8, 0.9],
+    "colsample_bytree": [0.7, 0.8, 0.9],
+    "gamma": [0, 0.1, 0.2],
+    "min_child_weight": [1, 3, 5]
 }
 
 # Stratified CV
@@ -35,9 +39,9 @@ cv = StratifiedKFold(
 
 # Randomized Search
 search = RandomizedSearchCV(
-    estimator=rf,
+    estimator=xgb,
     param_distributions=param_dist,
-    n_iter=20,
+    n_iter=25,
     scoring="f1",
     cv=cv,
     verbose=2,
@@ -47,17 +51,13 @@ search = RandomizedSearchCV(
 
 search.fit(X, y)
 
-# SAVE BEST PARAMS (THIS IS THE MISSING PIECE)
 best_params = search.best_params_
 
-artifacts_path = "artifacts"
-os.makedirs(artifacts_path, exist_ok=True)
-
-with open(os.path.join(artifacts_path, "rf_best_params.json"), "w") as f:
+# Save best params
+os.makedirs("artifacts", exist_ok=True)
+with open("artifacts/xgb_best_params.json", "w") as f:
     json.dump(best_params, f, indent=4)
 
-print("Best parameters saved to artifacts/rf_best_params.json")
+print("Best XGBoost parameters saved")
 print(best_params)
-
-print("Best CV F1 score:")
-print(search.best_score_)
+print("Best CV F1 score:", search.best_score_)
